@@ -36,6 +36,7 @@ public class PayService {
     private final MemberMapper memberMapper;
     private final TransactionMapper transactionMapper;
     private final NotificationMapper notificationMapper;
+    private final NotificationService notificationService;
 
     @Value("${alipay.app-id}")
     private String appId;
@@ -343,13 +344,7 @@ public class PayService {
     }
 
     private void notifyUser(Long userId, String title, String content) {
-        Notification n = new Notification();
-        n.setUserId(userId);
-        n.setType("SYSTEM");
-        n.setTitle(title);
-        n.setContent(content);
-        n.setRelatedType("TXN");
-        notificationMapper.insert(n);
+        notificationService.notify(userId, "SYSTEM", title, content, "TXN", null);
     }
 
     private Transaction requireOrder(Long memberId, String outTradeNo) {

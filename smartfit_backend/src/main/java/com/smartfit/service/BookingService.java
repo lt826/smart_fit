@@ -76,6 +76,7 @@ public class BookingService {
     private final com.smartfit.mapper.ReviewMapper reviewMapper;
     private final BenefitService benefitService;
     private final WaitlistService waitlistService;
+    private final NotificationService notificationService;
 
     /* ==================== 创建预约 ==================== */
 
@@ -533,14 +534,7 @@ public class BookingService {
     }
 
     private void notify(Long userId, String type, String title, String content, String relatedType, Long relatedId) {
-        Notification n = new Notification();
-        n.setUserId(userId);
-        n.setType(type);
-        n.setTitle(title);
-        n.setContent(content);
-        n.setRelatedType(relatedType);
-        n.setRelatedId(relatedId);
-        notificationMapper.insert(n);
+        notificationService.notify(userId, type, title, content, relatedType, relatedId);
     }
 
     private String coachName(Long coachId) {

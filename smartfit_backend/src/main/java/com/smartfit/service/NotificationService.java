@@ -34,6 +34,39 @@ public class NotificationService {
 
     private static final DateTimeFormatter DTF = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
+    /**
+     * 统一通知入口:同用户同类型同标题的未读通知聚合成一条(计数累加,内容显示最新)
+     * 避免教练端被"新预约/排课邀请"刷屏;用户读过即重置,下一条重新起算
+     */
+    public void notify(Long userId, String type, String title, String content, String relatedType, Long relatedId) {
+        Notification exist = notificationMapper.selectOne(new LambdaQueryWrapper<Notification>()
+                .eq(Notification::getUserId, userId)
+                .eq(Notification::getType, type)
+                .eq(Notification::getTitle, title)
+                .eq(Notification::getIsRead, 0)
+                .orderByDesc(Notification::getCreatedAt)
+                .last("limit 1"));
+        if (exist != null) {
+            notificationMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Notification>()
+                    .set(Notification::getContent, content)
+                    .set(Notification::getRelatedType, relatedType)
+                    .set(Notification::getRelatedId, relatedId)
+                    .set(Notification::getAggCount, (exist.getAggCount() == null ? 1 : exist.getAggCount()) + 1)
+                    .set(Notification::getCreatedAt, LocalDateTime.now())
+                    .eq(Notification::getId, exist.getId()));
+            return;
+        }
+        Notification n = new Notification();
+        n.setUserId(userId);
+        n.setType(type);
+        n.setTitle(title);
+        n.setContent(content);
+        n.setRelatedType(relatedType);
+        n.setRelatedId(relatedId);
+        n.setAggCount(1);
+        notificationMapper.insert(n);
+    }
+
     /** 我的通知分页,可按类型筛选(AUDIT/REMIND/SUSPEND/CREDIT/SYSTEM) */
     public PageVO<Notification> my(Long userId, long page, long size, String type) {
         Page<Notification> result = notificationMapper.selectPage(new Page<>(page, size),

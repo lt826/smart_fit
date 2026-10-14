@@ -47,6 +47,7 @@ public class CheckinService {
     private final CoachMapper coachMapper;
     private final CreditLogMapper creditLogMapper;
     private final NotificationMapper notificationMapper;
+    private final NotificationService notificationService;
 
     /** 爽约扣分 */
     private static final int NOSHOW_DEDUCTION = 20;
@@ -321,13 +322,6 @@ public class CheckinService {
     }
 
     private void notifyUser(Long userId, String type, String title, String content, String relatedType, Long relatedId) {
-        Notification n = new Notification();
-        n.setUserId(userId);
-        n.setType(type);
-        n.setTitle(title);
-        n.setContent(content);
-        n.setRelatedType(relatedType);
-        n.setRelatedId(relatedId);
-        notificationMapper.insert(n);
+        notificationService.notify(userId, type, title, content, relatedType, relatedId);
     }
 }

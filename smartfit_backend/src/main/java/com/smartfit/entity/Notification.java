@@ -39,6 +39,9 @@ public class Notification {
     /** 0未读 1已读 */
     private Integer isRead;
 
+    /** 聚合条数(未读期间同类通知合并计数) */
+    private Integer aggCount;
+
     /** 创建时间 */
     private LocalDateTime createdAt;
 }

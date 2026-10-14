@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -54,6 +55,7 @@ public class SmartScheduleService {
     private final CoachMapper coachMapper;
     private final UserMapper userMapper;
     private final NotificationMapper notificationMapper;
+    private final NotificationService notificationService;
 
     /** 生成天数 */
     private static final int DAYS = 7;
@@ -71,6 +73,9 @@ public class SmartScheduleService {
     /** 教练排课配额(含待响应/已接受邀请,防止高分教练通吃整周) */
     private static final int MAX_PER_DAY = 3;
     private static final int MAX_PER_WEEK = 16;
+    /** 教练接受排课的并发锁(按教练粒度) */
+    private final Map<Long, Object> ACCEPT_LOCKS = new java.util.concurrent.ConcurrentHashMap<>();
+    private final org.springframework.transaction.PlatformTransactionManager txManager;
 
     private static final DateTimeFormatter DTf = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
@@ -163,9 +168,16 @@ public class SmartScheduleService {
         return out;
     }
 
-    /** 教练接受:场次立即上架(沿用教练排班即时上架规则),邀请置ACCEPTED,通知管理员 */
-    @Transactional
+    /** 教练接受:场次立即上架(沿用教练排班即时上架规则),邀请置ACCEPTED,通知管理员
+     * 按教练加锁串行化"冲突检查+插入+提交",消除同教练并发双接受的时间重叠竞态 */
     public void accept(Long coachId, Long inviteId) {
+        Object lock = ACCEPT_LOCKS.computeIfAbsent(coachId, k -> new Object());
+        synchronized (lock) {
+            new TransactionTemplate(txManager).executeWithoutResult(status -> doAccept(coachId, inviteId));
+        }
+    }
+
+    private void doAccept(Long coachId, Long inviteId) {
         SlotInvite invite = requireOwnPending(coachId, inviteId);
         // 资源仍在开放中
         Resource resource = resourceMapper.selectById(invite.getResourceId());
@@ -453,14 +465,7 @@ public class SmartScheduleService {
     }
 
     private void notifyUser(Long userId, String type, String title, String content, String relatedType, Long relatedId) {
-        Notification n = new Notification();
-        n.setUserId(userId);
-        n.setType(type);
-        n.setTitle(title);
-        n.setContent(content);
-        n.setRelatedType(relatedType);
-        n.setRelatedId(relatedId);
-        notificationMapper.insert(n);
+        notificationService.notify(userId, type, title, content, relatedType, relatedId);
     }
 
     private void notifyAdmin(String content) {

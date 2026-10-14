@@ -169,15 +169,10 @@ class SmartScheduleServiceTest {
         assertEquals(2, second.getSeq());
 
         // c2拒绝 → 无更多候选,管理员(id=1)收到人工处理通知
-        Long adminNotifiedBefore = notificationMapper.selectCount(
-                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.smartfit.entity.Notification>()
-                        .eq(com.smartfit.entity.Notification::getUserId, 1L)
-                        .like(com.smartfit.entity.Notification::getTitle, "智能排课"));
+        // (通知按未读聚合,条数可能不变,按聚合计数agg_count合计断言)
+        Long adminNotifiedBefore = adminScheduleAgg();
         smartScheduleService.reject(c2, second.getId());
-        Long adminNotifiedAfter = notificationMapper.selectCount(
-                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.smartfit.entity.Notification>()
-                        .eq(com.smartfit.entity.Notification::getUserId, 1L)
-                        .like(com.smartfit.entity.Notification::getTitle, "智能排课"));
+        Long adminNotifiedAfter = adminScheduleAgg();
         assertTrue(adminNotifiedAfter > adminNotifiedBefore, "无人接单应通知管理员");
         // 草案不再有PENDING
         assertNull(latestDraftInvite(r.getId(), start));
@@ -230,6 +225,15 @@ class SmartScheduleServiceTest {
                         .eq(SlotInvite::getStartTime, start)
                         .eq(SlotInvite::getStatus, "PENDING"));
         return list.isEmpty() ? null : list.get(list.size() - 1);
+    }
+
+    /** 管理员的智能排课通知聚合计数(未读合并后条数不变,agg_count合计恒增) */
+    private Long adminScheduleAgg() {
+        return notificationMapper.selectList(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.smartfit.entity.Notification>()
+                        .eq(com.smartfit.entity.Notification::getUserId, 1L)
+                        .like(com.smartfit.entity.Notification::getTitle, "智能排课"))
+                .stream().mapToLong(n -> n.getAggCount() == null ? 1 : n.getAggCount()).sum();
     }
 
     @Test

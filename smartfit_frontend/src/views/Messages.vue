@@ -118,6 +118,7 @@ onMounted(load)
         <div class="msg-main">
           <div class="msg-head">
             <b>{{ n.title }}</b>
+            <em v-if="n.aggCount > 1" class="agg-badge">{{ n.aggCount }} 条未读合并</em>
             <span class="msg-tag" :class="typeMeta[n.type]?.cls || 't-system'">{{ typeMeta[n.type]?.label || n.type }}</span>
             <i v-if="n.isRead === 0" class="unread-dot" />
           </div>
@@ -235,6 +236,15 @@ onMounted(load)
   padding: 1px 8px;
   border-radius: 999px;
   border: 1px solid;
+}
+.agg-badge {
+  font-style: normal;
+  font-size: 10.5px;
+  color: #ffc07a;
+  background: rgba(255, 184, 107, 0.1);
+  border: 1px solid rgba(255, 184, 107, 0.35);
+  border-radius: 999px;
+  padding: 1px 8px;
 }
 .msg-tag.t-audit { color: #ff8f6f; border-color: rgba(255, 91, 46, 0.4); }
 .msg-tag.t-remind { color: #7dabd8; border-color: rgba(91, 155, 213, 0.4); }

@@ -173,6 +173,7 @@ CREATE TABLE `booking` (
     UNIQUE KEY `uk_slot_court_active` (`slot_id`, `court_no`, `active_flag`),
     KEY `idx_booking_member` (`member_id`, `status`),
     KEY `idx_booking_slot` (`slot_id`),
+    KEY `idx_booking_status` (`status`, `active_flag`),
     CONSTRAINT `fk_booking_member` FOREIGN KEY (`member_id`) REFERENCES `member` (`user_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_booking_slot` FOREIGN KEY (`slot_id`) REFERENCES `time_slot` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB COMMENT = '预约单表';
@@ -300,6 +301,7 @@ CREATE TABLE `notification` (
     `related_type` VARCHAR(30)  NULL COMMENT '关联业务类型(如BOOKING/SLOT)',
     `related_id`   BIGINT       NULL COMMENT '关联业务ID',
     `is_read`      TINYINT      NOT NULL DEFAULT 0 COMMENT '0未读 1已读',
+    `agg_count`    INT          NOT NULL DEFAULT 1 COMMENT '聚合条数(未读期间同类通知合并计数)',
     `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     KEY `idx_notification_user` (`user_id`, `is_read`, `created_at`)

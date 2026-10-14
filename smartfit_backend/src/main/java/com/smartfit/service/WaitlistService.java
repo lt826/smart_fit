@@ -31,6 +31,7 @@ public class WaitlistService {
     private final TimeSlotMapper timeSlotMapper;
     private final ResourceMapper resourceMapper;
     private final NotificationMapper notificationMapper;
+    private final NotificationService notificationService;
     private final com.smartfit.mapper.BookingMapper bookingMapper;
 
     private static final DateTimeFormatter DTf = DateTimeFormatter.ofPattern("MM-dd HH:mm");
@@ -106,14 +107,9 @@ public class WaitlistService {
         String name = resource != null ? resource.getName() : "课程";
         String time = slot.getStartTime().format(DTf);
         for (Waitlist w : waiting) {
-            Notification n = new Notification();
-            n.setUserId(w.getMemberId());
-            n.setType("SYSTEM");
-            n.setTitle("候补提醒");
-            n.setContent("您候补的『" + name + " " + time + "』有空位释放，先到先得，请尽快前往「课程与场地」完成预约。");
-            n.setRelatedType("SLOT");
-            n.setRelatedId(slotId);
-            notificationMapper.insert(n);
+            notificationService.notify(w.getMemberId(), "SYSTEM", "候补提醒",
+                    "您候补的『" + name + " " + time + "』有空位释放，先到先得，请尽快前往「课程与场地」完成预约。",
+                    "SLOT", slotId);
         }
     }
 
