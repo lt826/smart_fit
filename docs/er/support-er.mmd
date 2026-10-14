@@ -1,0 +1,92 @@
+erDiagram
+    %% ================= 权益与运营配置 =================
+    USER ||--o{ NOTIFICATION : "接收通知"
+    USER ||--o{ OPERATION_LOG : "产生日志"
+    USER ||--o{ QA_LOG : "发起问答"
+    MEMBER ||--o{ FITNESS_PLAN : "生成健身计划"
+    COACH ||--o{ ANNOUNCEMENT : "发布场次公告"
+    TIME_SLOT ||--o{ ANNOUNCEMENT : "挂在场次下"
+    BOOKING ||--o{ MESSAGE : "预约内留言"
+    USER ||--o{ MESSAGE : "发送(收件人逻辑关联)"
+    KB_DOCUMENT ||--o{ KB_CHUNK : "清洗切分为块"
+
+    BENEFIT_CONFIG {
+        bigint id PK
+        tinyint level "0普通-1VIP"
+        varchar benefit_key "advance_days等"
+        varchar value "权益值如7"
+        varchar remark "权益说明"
+    }
+    NOTIFICATION {
+        bigint id PK
+        bigint user_id FK
+        varchar type "AUDIT审核-REMIND课前-SUSPEND停课-CREDIT信用-SYSTEM系统"
+        varchar title
+        varchar content
+        tinyint is_read
+        bigint related_id "业务对象ID-逻辑关联"
+        datetime created_at
+    }
+    ANNOUNCEMENT {
+        bigint id PK
+        bigint slot_id FK "逻辑外键-time_slot.id"
+        bigint coach_id FK "逻辑外键-user.id"
+        varchar content "如周六带跳绳穿软底鞋"
+        datetime created_at
+    }
+    MESSAGE {
+        bigint id PK
+        bigint booking_id FK "逻辑外键-booking.id"
+        bigint sender_id FK "发送者user.id"
+        bigint receiver_id FK "接收者user.id"
+        varchar content
+        tinyint is_read
+        datetime created_at
+    }
+    OPERATION_LOG {
+        bigint id PK
+        bigint user_id FK "操作人"
+        varchar module "操作模块"
+        varchar action "操作动作"
+        varchar detail "详情JSON"
+        varchar ip "来源IP"
+        datetime created_at
+    }
+    KB_DOCUMENT {
+        bigint id PK
+        varchar title "文档标题"
+        varchar source "来源URL或出处"
+        varchar source_type "行业标准-场馆规章-课程说明-器材手册"
+        tinyint status "0待处理-1已清洗-2已切分-3已入库-4失败"
+        bigint uploaded_by FK "上传人user.id"
+        datetime created_at
+    }
+    KB_CHUNK {
+        bigint id PK
+        bigint document_id FK "逻辑外键-kb_document.id"
+        int chunk_index "块序号"
+        text content "分块文本"
+        int token_count "token数"
+        varchar vector_id "向量库主键-如Milvus-Chroma"
+        varchar embedding_model "Embedding模型版本"
+        datetime created_at
+    }
+    QA_LOG {
+        bigint id PK
+        bigint user_id FK "可空-游客提问"
+        varchar question "用户问题"
+        text answer "生成的回答"
+        json citations "引用来源-文档-块-得分"
+        json hit_detail "召回片段与相似度"
+        tinyint is_refused "是否拒答(无依据)"
+        datetime created_at
+    }
+    FITNESS_PLAN {
+        bigint id PK
+        bigint member_id FK "逻辑外键-member.user_id"
+        varchar goal "增肌-减脂-塑形"
+        tinyint weekly_days "每周可练天数"
+        text plan_content "周计划内容"
+        json citations "每条建议的引用来源"
+        datetime created_at
+    }

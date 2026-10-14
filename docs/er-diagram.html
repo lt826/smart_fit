@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>数据库 ER 图 — 基于RAG的健身房管理系统</title>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'default', er: { useMaxWidth: true, fontSize: 14 } });
+</script>
+<style>
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; margin: 24px auto; max-width: 1400px; background: #fafafa; color: #222; }
+  h1 { font-size: 22px; } h2 { font-size: 18px; margin-top: 48px; border-left: 4px solid #4a90d9; padding-left: 10px; }
+  .tip { color: #666; font-size: 13px; }
+  pre.mermaid { background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.08); overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>基于 RAG 的健身房管理系统 —— 数据库 ER 图</h1>
+<p class="tip">双击本文件在浏览器打开即可查看（首次打开需联网加载渲染库）。论文用 PNG 导出版位于 docs/er/ 目录。</p>
+
+<h2>一、核心业务 ER 图（用户 / 资源 / 时段 / 预约生命周期）</h2>
+<pre class="mermaid">
+erDiagram
+    USER ||--o| MEMBER : "注册为会员"
+    USER ||--o| COACH : "注册为教练"
+    MEMBER ||--o{ BOOKING : "提交预约"
+    MEMBER ||--o{ TRANSACTION : "账户流水"
+    MEMBER ||--o{ CREDIT_LOG : "信用变动"
+    MEMBER ||--o{ REVIEW : "发表评价"
+    MEMBER ||--o{ WAITLIST : "排队候补"
+    COACH ||--o{ TIME_SLOT : "发布排班"
+    COACH ||--o{ USAGE_RECORD : "执行核销"
+    COACH ||--o{ REVIEW : "被评价"
+    COACH ||--o{ AUDIT_RECORD : "确认或驳回"
+    RESOURCE ||--o{ SLOT_TEMPLATE : "配置时段规则"
+    RESOURCE ||--o{ TIME_SLOT : "开放场次"
+    SLOT_TEMPLATE ||--o{ TIME_SLOT : "按规则批量生成"
+    TIME_SLOT ||--o{ BOOKING : "被预约"
+    TIME_SLOT ||--o{ WAITLIST : "满员候补"
+    BOOKING ||--o{ AUDIT_RECORD : "审核留痕"
+    BOOKING ||--o| USAGE_RECORD : "核销或爽约"
+    BOOKING ||--o| REVIEW : "一单一评"
+    BOOKING ||--o{ TRANSACTION : "扣款或退款"
+    USER {
+        bigint id PK
+        varchar username UK "登录名"
+        varchar password_hash "bcrypt加密"
+        varchar phone UK "手机号-最小必要收集"
+        varchar nickname
+        varchar role "member-coach-admin"
+        tinyint status "1正常-0禁用"
+        datetime created_at
+    }
+    MEMBER {
+        bigint user_id PK,FK "逻辑外键-user.id"
+        tinyint level "0普通-1VIP"
+        decimal balance "余额"
+        int credit_score "信用分默认100"
+        datetime updated_at
+    }
+    COACH {
+        bigint user_id PK,FK "逻辑外键-user.id"
+        tinyint tier "0普通-1金牌"
+        varchar specialty "专长课程"
+        varchar intro "个人简介"
+        decimal avg_score "评价均分-冗余统计"
+    }
+    RESOURCE {
+        bigint id PK
+        varchar name "资源名称"
+        varchar type "group团课-pt私教-venue场地"
+        varchar location "位置"
+        text description
+        tinyint status "1开放-2维护中-0下架"
+        tinyint min_level "准入等级-0全部-1仅VIP"
+        varchar image_url
+    }
+    SLOT_TEMPLATE {
+        bigint id PK
+        bigint resource_id FK
+        bigint coach_id FK "可空"
+        tinyint weekday "周几"
+        time start_time "开始时间"
+        time end_time "结束时间"
+        int capacity "容量"
+        decimal base_price "基准价"
+    }
+    TIME_SLOT {
+        bigint id PK
+        bigint resource_id FK
+        bigint coach_id FK "团课私教必填-场地为空"
+        bigint template_id FK "可空-手动场次无模板"
+        datetime start_time "开始时间"
+        datetime end_time "结束时间"
+        int capacity "总名额"
+        int booked_count "已约名额"
+        int version "乐观锁版本号"
+        decimal base_price "基准价"
+        tinyint min_level "准入等级"
+        tinyint status "0开放-1满员-2已取消-3已结束"
+    }
+    BOOKING {
+        bigint id PK
+        varchar booking_no UK "业务单号"
+        bigint member_id FK
+        bigint slot_id FK
+        varchar status "PENDING_PAY待支付-PENDING_AUDIT待审核-CONFIRMED已确认-COMPLETED已核销-CANCELLED已取消-REJECTED已驳回-NOSHOW爽约"
+        decimal base_price_snapshot "基准价快照"
+        decimal discount "等级折扣快照"
+        decimal pay_amount "实付金额"
+        varchar checkin_code UK "6位签到码"
+        datetime pay_deadline "支付截止15分钟"
+        varchar cancel_reason "取消或驳回原因"
+        datetime created_at
+    }
+    AUDIT_RECORD {
+        bigint id PK
+        bigint booking_id FK
+        bigint auditor_id FK "教练或管理员user.id"
+        varchar action "CONFIRM确认-REJECT驳回"
+        varchar comment "审核意见"
+        datetime created_at
+    }
+    USAGE_RECORD {
+        bigint id PK
+        bigint booking_id FK
+        bigint coach_id FK "核销人-场地可空"
+        datetime checkin_time "签到核销时间"
+        tinyint status "1正常核销-0爽约"
+        varchar remark "备注"
+    }
+    REVIEW {
+        bigint id PK
+        bigint booking_id FK,UK "一单一评-仅已核销可评"
+        bigint member_id FK
+        bigint coach_id FK "可空-场地无教练"
+        bigint resource_id FK
+        tinyint score "1-5星"
+        varchar content "评价内容"
+        datetime created_at
+    }
+    CREDIT_LOG {
+        bigint id PK
+        bigint member_id FK
+        int change "分值变化正负"
+        varchar reason "爽约-超期取消-正常核销等"
+        bigint booking_id FK "关联预约可空"
+        datetime created_at
+    }
+    TRANSACTION {
+        bigint id PK
+        bigint member_id FK
+        varchar type "RECHARGE充值-DEDUCT扣款-REFUND退款-BONUS赠送"
+        decimal amount "金额"
+        decimal balance_after "变动后余额"
+        varchar pay_method "ALIPAY_SANDBOX-BALANCE"
+        varchar out_trade_no UK "第三方单号-沙箱回调"
+        bigint booking_id FK "可空-充值不挂单"
+        tinyint status "0处理中-1成功-2失败"
+        datetime created_at
+    }
+    WAITLIST {
+        bigint id PK
+        bigint slot_id FK
+        bigint member_id FK
+        varchar status "WAITING排队-PROMOTED递补-EXPIRED过期-CANCELLED取消"
+        datetime created_at
+    }
+</pre>
+
+<h2>二、支撑功能 ER 图（权益配置 / 通知 / 日志 / RAG 知识库）</h2>
+<pre class="mermaid">
+erDiagram
+    USER ||--o{ NOTIFICATION : "接收通知"
+    USER ||--o{ OPERATION_LOG : "产生日志"
+    USER ||--o{ QA_LOG : "发起问答"
+    MEMBER ||--o{ FITNESS_PLAN : "生成健身计划"
+    COACH ||--o{ ANNOUNCEMENT : "发布场次公告"
+    TIME_SLOT ||--o{ ANNOUNCEMENT : "挂在场次下"
+    BOOKING ||--o{ MESSAGE : "预约内留言"
+    USER ||--o{ MESSAGE : "发送"
+    KB_DOCUMENT ||--o{ KB_CHUNK : "清洗切分为块"
+    BENEFIT_CONFIG {
+        bigint id PK
+        tinyint level "0普通-1VIP"
+        varchar benefit_key "advance_days等"
+        varchar value "权益值"
+        varchar remark "权益说明"
+    }
+    NOTIFICATION {
+        bigint id PK
+        bigint user_id FK
+        varchar type "AUDIT审核-REMIND课前-SUSPEND停课-CREDIT信用-SYSTEM系统"
+        varchar title "标题"
+        varchar content "内容"
+        tinyint is_read "已读标记"
+        bigint related_id "业务对象ID-逻辑关联"
+        datetime created_at
+    }
+    ANNOUNCEMENT {
+        bigint id PK
+        bigint slot_id FK "逻辑外键-time_slot.id"
+        bigint coach_id FK "逻辑外键-user.id"
+        varchar content "公告内容"
+        datetime created_at
+    }
+    MESSAGE {
+        bigint id PK
+        bigint booking_id FK "逻辑外键-booking.id"
+        bigint sender_id FK "发送者user.id"
+        bigint receiver_id FK "接收者user.id"
+        varchar content "留言内容"
+        tinyint is_read "已读标记"
+        datetime created_at
+    }
+    OPERATION_LOG {
+        bigint id PK
+        bigint user_id FK "操作人"
+        varchar module "操作模块"
+        varchar action "操作动作"
+        varchar detail "详情JSON"
+        varchar ip "来源IP"
+        datetime created_at
+    }
+    KB_DOCUMENT {
+        bigint id PK
+        varchar title "文档标题"
+        varchar source "来源URL或出处"
+        varchar source_type "行业标准-场馆规章-课程说明-器材手册"
+        tinyint status "0待处理-1已清洗-2已切分-3已入库-4失败"
+        bigint uploaded_by FK "上传人user.id"
+        datetime created_at
+    }
+    KB_CHUNK {
+        bigint id PK
+        bigint document_id FK "逻辑外键-kb_document.id"
+        int chunk_index "块序号"
+        text content "分块文本"
+        int token_count "token数"
+        varchar vector_id "向量库主键"
+        varchar embedding_model "Embedding模型版本"
+        datetime created_at
+    }
+    QA_LOG {
+        bigint id PK
+        bigint user_id FK "可空-游客提问"
+        varchar question "用户问题"
+        text answer "生成的回答"
+        json citations "引用来源-文档-块-得分"
+        json hit_detail "召回片段与相似度"
+        tinyint is_refused "是否拒答-无依据"
+        datetime created_at
+    }
+    FITNESS_PLAN {
+        bigint id PK
+        bigint member_id FK "逻辑外键-member.user_id"
+        varchar goal "增肌-减脂-塑形"
+        tinyint weekly_days "每周可练天数"
+        text plan_content "周计划"
+        json citations "每条建议的引用"
+        datetime created_at
+    }
+</pre>
+</body>
+</html>

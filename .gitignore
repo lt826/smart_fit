@@ -1,0 +1,28 @@
+# 构建产物
+smartfit_backend/target/
+smartfit_frontend/node_modules/
+smartfit_frontend/dist/
+*.class
+*.jar
+
+# 依赖与缓存
+.node_modules/
+.vite/
+
+# 日志
+*.log
+logs/
+
+# 压测中间产物(可由 gen.py 重新生成)
+jmeter_data/tokens.txt
+jmeter_data/*.csv
+jmeter_data/*.jmx
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# 系统
+.DS_Store
+Thumbs.db

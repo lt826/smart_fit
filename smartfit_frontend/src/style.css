@@ -1,0 +1,60 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  /* 品牌色板:健身品牌的高对比黑 + 活力橙 */
+  --sf-accent: #ff5b2e;
+  --sf-accent-hover: #ef4a1e;
+  --sf-accent-soft: #fff1eb;
+  --sf-ink: #14161a;
+  --sf-side-bg: #16181d;
+  --sf-side-hover: #20232b;
+  --sf-text: #26282e;
+  --sf-text-2: #6e747f;
+  --sf-text-3: #9ba1ac;
+  --sf-line: #e8eaee;
+  --sf-bg: #f5f6f8;
+  --sf-radius: 12px;
+  /* 品牌显示字体:大标语用,正文仍用系统黑体保证可读性 */
+  --sf-display-font: 'ZCOOL QingKe HuangYou', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+
+  /* Element Plus 主色对齐品牌色,连shade一起覆盖避免混色发灰 */
+  --el-color-primary: #ff5b2e;
+  --el-color-primary-light-3: #ff8666;
+  --el-color-primary-light-5: #ffab93;
+  --el-color-primary-light-7: #ffcfc1;
+  --el-color-primary-light-8: #ffe2d9;
+  --el-color-primary-light-9: #fff1eb;
+  --el-color-primary-dark-2: #e04a1f;
+  --el-border-radius-base: 8px;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--sf-bg);
+  color: var(--sf-text);
+  font-size: 14px;
+}
+
+/* 内容页统一白色面板:以后所有业务页面都用它承载内容 */
+.panel {
+  background: #fff;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius);
+  padding: 20px;
+}
+
+a {
+  color: var(--sf-accent);
+  text-decoration: none;
+}

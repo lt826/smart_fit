@@ -1,0 +1,12 @@
+{
+  "categories": {
+    "海边日落": ["c6f17422a62b.jpg", "486274e87f88.jpg", "23f1271c87be.jpg", "09d8e25e64d9.jpg", "7b91d86d4b1d.jpg", "e107d81d0968.jpg"],
+    "猫咪": ["c841293eddd3.jpeg", "f29911c98445.jpg", "4512f189ba81.jpg", "9b4af8755f1f.jpg", "9913631e1163.jpg", "cc5e5af4d11d.jpg", "f4bbe2d7fd4c.jpg"],
+    "狗狗": ["d9cadcd1f097.jpg", "5fbb9fbf4ee4.jpg", "10cf773da73c.jpg", "c41412b2641c.jpg", "a50204ef44a1.jpg", "484c2b236e50.jpg", "6a800f8a32e7.jpg"],
+    "雪山湖泊": ["ef9a07a54134.jpg", "4543457ecfb4.jpg", "4ae6d4cdf0d0.jpg"],
+    "城市夜景": ["3fb37ad39dd7.png", "323c9bf933b3.jpg", "5f6eb54c78e8.png", "289fea8b167e.jpg", "b26430656fa2.png", "be79b3a23f69.jpg"],
+    "熊猫": ["5e3fb80cfa18.jpg", "9edcbe2343a1.jpg", "84cc237e5714.png", "9612b33af2a8.jpg", "61f05f742c2d.jpg", "0b7c10d4b7e2.jpg"],
+    "星空": ["7d253dfd7ee1.jpeg", "2886ed8e815c.jpg", "fd5f3e26365b.png", "9f69694479b4.jpg"]
+  },
+  "base": "https://image-search-mcp-cn-beijing.oss-cn-beijing.aliyuncs.com/image-search-mcp/images-ppt/"
+}

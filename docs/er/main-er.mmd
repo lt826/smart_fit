@@ -1,0 +1,154 @@
+erDiagram
+    %% ================= 用户与角色扩展 =================
+    USER ||--o| MEMBER : "注册为会员"
+    USER ||--o| COACH : "注册为教练"
+
+    MEMBER ||--o{ BOOKING : "提交预约"
+    MEMBER ||--o{ TRANSACTION : "账户流水"
+    MEMBER ||--o{ CREDIT_LOG : "信用变动"
+    MEMBER ||--o{ REVIEW : "发表评价"
+    MEMBER ||--o{ WAITLIST : "排队候补"
+
+    COACH ||--o{ TIME_SLOT : "发布排班"
+    COACH ||--o{ USAGE_RECORD : "执行核销"
+    COACH ||--o{ REVIEW : "被评价"
+    COACH ||--o{ AUDIT_RECORD : "确认或驳回"
+
+    %% ================= 资源与时段 =================
+    RESOURCE ||--o{ SLOT_TEMPLATE : "配置时段规则"
+    RESOURCE ||--o{ TIME_SLOT : "开放场次"
+    SLOT_TEMPLATE ||--o{ TIME_SLOT : "按规则批量生成"
+    TIME_SLOT ||--o{ BOOKING : "被预约"
+    TIME_SLOT ||--o{ WAITLIST : "满员候补"
+
+    %% ================= 预约生命周期 =================
+    BOOKING ||--o{ AUDIT_RECORD : "审核留痕"
+    BOOKING ||--o| USAGE_RECORD : "核销或爽约"
+    BOOKING ||--o| REVIEW : "一单一评"
+    BOOKING ||--o{ TRANSACTION : "扣款或退款"
+
+    USER {
+        bigint id PK
+        varchar username UK "登录名"
+        varchar password_hash "bcrypt加密"
+        varchar phone UK "手机号(最小必要收集)"
+        varchar nickname
+        varchar role "member会员-coach教练-admin管理员"
+        tinyint status "1正常-0禁用"
+        datetime created_at
+    }
+    MEMBER {
+        bigint user_id PK,FK "逻辑外键-user.id"
+        tinyint level "0普通-1VIP"
+        decimal balance "余额(余额制计费)"
+        int credit_score "信用分默认100"
+        datetime updated_at
+    }
+    COACH {
+        bigint user_id PK,FK "逻辑外键-user.id"
+        tinyint tier "0普通-1金牌(仅VIP可约)"
+        varchar specialty "专长课程"
+        varchar intro "个人简介"
+        decimal avg_score "评价均分(冗余统计)"
+    }
+    RESOURCE {
+        bigint id PK
+        varchar name "资源名称"
+        varchar type "group团课-pt私教-venue场地"
+        varchar location "位置"
+        text description
+        tinyint status "1开放-2维护中-0下架"
+        tinyint min_level "准入等级-0全部-1仅VIP"
+        varchar image_url
+    }
+    SLOT_TEMPLATE {
+        bigint id PK
+        bigint resource_id FK
+        bigint coach_id FK "可空"
+        tinyint weekday "周几"
+        time start_time
+        time end_time
+        int capacity
+        decimal base_price
+    }
+    TIME_SLOT {
+        bigint id PK
+        bigint resource_id FK
+        bigint coach_id FK "团课私教必填-场地为空"
+        bigint template_id FK "可空-手动场次无模板"
+        datetime start_time
+        datetime end_time
+        int capacity "总名额"
+        int booked_count "已约名额"
+        int version "乐观锁版本号"
+        decimal base_price "基准价"
+        tinyint min_level "准入等级"
+        tinyint status "0开放-1满员-2已取消-3已结束"
+    }
+    BOOKING {
+        bigint id PK
+        varchar booking_no UK "业务单号"
+        bigint member_id FK
+        bigint slot_id FK
+        varchar status "PENDING_PAY待支付-PENDING_AUDIT待审核-CONFIRMED已确认-COMPLETED已核销-CANCELLED已取消-REJECTED已驳回-NOSHOW爽约"
+        decimal base_price_snapshot "下单时基准价快照"
+        decimal discount "等级折扣快照"
+        decimal pay_amount "实付金额"
+        varchar checkin_code UK "6位签到码"
+        datetime pay_deadline "支付截止15分钟"
+        varchar cancel_reason "取消-驳回原因"
+        datetime created_at
+    }
+    AUDIT_RECORD {
+        bigint id PK
+        bigint booking_id FK
+        bigint auditor_id FK "教练或管理员user.id"
+        varchar action "CONFIRM确认-REJECT驳回"
+        varchar comment "审核意见"
+        datetime created_at
+    }
+    USAGE_RECORD {
+        bigint id PK
+        bigint booking_id FK
+        bigint coach_id FK "核销人-场地可空"
+        datetime checkin_time "签到核销时间"
+        tinyint status "1正常核销-0爽约"
+        varchar remark
+    }
+    REVIEW {
+        bigint id PK
+        bigint booking_id FK,UK "一单一评-仅已核销可评"
+        bigint member_id FK
+        bigint coach_id FK "可空-场地无教练"
+        bigint resource_id FK
+        tinyint score "1-5星"
+        varchar content "评价内容"
+        datetime created_at
+    }
+    CREDIT_LOG {
+        bigint id PK
+        bigint member_id FK
+        int change "分值变化正负"
+        varchar reason "爽约-超期取消-正常核销等"
+        bigint booking_id FK "关联预约可空"
+        datetime created_at
+    }
+    TRANSACTION {
+        bigint id PK
+        bigint member_id FK
+        varchar type "RECHARGE充值-DEDUCT扣款-REFUND退款-BONUS赠送"
+        decimal amount "金额"
+        decimal balance_after "变动后余额"
+        varchar pay_method "ALIPAY_SANDBOX-BALANCE"
+        varchar out_trade_no UK "第三方单号-沙箱回调验签"
+        bigint booking_id FK "可空-充值不挂单"
+        tinyint status "0处理中-1成功-2失败"
+        datetime created_at
+    }
+    WAITLIST {
+        bigint id PK
+        bigint slot_id FK
+        bigint member_id FK
+        varchar status "WAITING排队-PROMOTED已递补-EXPIRED过期-CANCELLED取消"
+        datetime created_at
+    }

@@ -1,0 +1,56 @@
+server:
+  port: 8080
+  tomcat:
+    threads:
+      max: 500
+    max-connections: 10000
+    accept-count: 1000
+
+spring:
+  application:
+    name: smartfit_backend
+  servlet:
+    multipart:
+      max-file-size: 5MB       # 单文件上限(业务层再限2MB,这里是传输层兜底)
+      max-request-size: 6MB
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/smartfit_gym?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: "${DB_PASSWORD:123456}"
+
+smartfit:
+  upload-dir: uploads
+
+alipay:
+  app-id: "9021000158697944"
+  gateway: https://openapi-sandbox.dl.alipaydev.com/gateway.do
+  merchant-private-key: "${ALIPAY_MERCHANT_PRIVATE_KEY}"   # 支付宝沙箱商家私钥请通过环境变量注入,勿写入仓库
+  alipay-public-key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAg0cDD6SyCmb22KawB98o5igX62Ar9zxKBISTlveHQ9R/zGvjkjQVVqv+olJXYZQGFQeIlEeCrbaE21xAIRuJaCsPA4LK+Vm9vZkkjCPEAS05/akOTHcAXjtSOpWo87ZXnpMsibNkW13mcJiRzim2eAvFbxLlhcZPpc1GaAC3T58+R4dxVT0aN3NwFFSGRXWHeKwOgNhbnhKuf/nSeob5ZfSjTZ40ij4dPacWH0tXR4LRtRQ4pS0g6NoMVE0ZHZeL6w0wl1S7SPB4ad989dMaUzgLDC+hM6jAmWKSfNnSIdoX5o7hPlrjDtxvo5dimtKBfOO4YQpuz6eACEbqno8J+QIDAQAB"
+  notify-url: ""   # 无公网暂不配置;前端轮询查单兜底,部署后可启用双保险
+
+zhipu:
+  api-key: "${OPENAI_API_KEY:}"
+  base-url: "https://open.bigmodel.cn/api/paas/v4"
+  chat-model: "glm-4-flash"
+  embedding-model: "embedding-3"
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl   # 开发期打印SQL,答辩演示前可注释掉
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto        # 主键自增,对应建表SQL,别用默认的雪花ID
+
+sa-token:
+  token-name: Authorization
+  timeout: 2592000         # token有效期30天
+  is-read-cookie: false    # 前后端分离,token走请求头
+  token-prefix: Bearer
+  jwt-secret-key: ${JWT_SECRET_KEY:d672a9d4622ac122aae206522862b3991cfb4127f5d19568}   # JWT签名秘钥(sa-token-jwt Mixin模式必配)
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
