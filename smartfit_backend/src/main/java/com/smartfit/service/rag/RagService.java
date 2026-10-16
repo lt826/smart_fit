@@ -83,6 +83,10 @@ public class RagService {
             String context = buildContext(hits);
             String systemPrompt = buildSystemPrompt(context, stats);
             answer = zhipuClient.chat(question, systemPrompt, null);
+            // 兜底清理:模型偶发不听指令仍输出引用,一律抹掉(引用由前端面板单独展示)
+            answer = answer.replaceAll("\\[来源\\d+\\]\\s*[《【]?[^\\n\\s]{0,30}[》】]?", "");
+            answer = answer.replaceAll("\\[来源\\d+\\]", "");
+            answer = answer.replaceAll("(?m)^\\s*(来源|参考|引用|出处|参考资料|引用来源)\\s*[:：].{0,45}$", "");
             if (stats != null) {
                 // 清理模型误把实时数据块当引用列出的行(弱模型偶发不听指令)
                 answer = answer.replaceAll("(?m)^\\s*\\[来源\\d+]\\s*[《【]?实时运营数据[》】]?\\s*$", "");
@@ -208,8 +212,8 @@ public class RagService {
             stats.forEach((k, v) -> sb.append("- ").append(k).append(": ").append(v).append("\n"));
             statsBlock = sb.toString();
             statsRules = """
-                    6. 涉及用户数/课程数/场地数/预约量等运营数据的问题,只能依据【实时运营数据】回答,数字原样引用并在末尾注明"(实时数据)"
-                    7. 回答末尾的引用列表只列知识库文档;【实时运营数据】不是文档,绝不能出现在引用列表中
+                    5. 涉及用户数/课程数/场地数/预约量等运营数据的问题,只能依据【实时运营数据】回答,数字原样引用并在末尾注明"(实时数据)"
+                    6. 【实时运营数据】来自数据库实时查询,不是知识库文档,绝不能以来源/引用形式出现在回答中
                     """;
         }
         return """
@@ -217,10 +221,9 @@ public class RagService {
 
                 规则:
                 1. 只根据知识库内容回答,不要编造信息
-                2. 回答末尾以简洁格式列出引用来源,每行一个,格式: [来源N]《文档名》
-                3. 不要在回答正文中插入引用编号,只在末尾统一列出
-                4. 如果知识库内容不足以回答问题,明确说"知识库中暂无相关依据"并建议咨询场馆前台
-                5. 回答要简洁专业,使用中文
+                2. 回答中不要出现任何引用编号(如[来源1])、来源文档名或"来源/参考"字样,引用信息由系统单独展示
+                3. 如果知识库内容不足以回答问题,明确说"知识库中暂无相关依据"并建议咨询场馆前台
+                4. 回答要简洁专业,使用中文
                 %s
                 知识库内容:
                 %s%s

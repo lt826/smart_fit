@@ -4,7 +4,7 @@ import SideNav from './SideNav.vue'
 import AppHeader from './AppHeader.vue'
 import { useUserStore } from '@/stores/user'
 
-const COLLAPSE_KEY = 'sf_sidebar_collapsed'
+const COLLAPSE_KEY = 'sf_sidebar_collapsed_v2'
 const collapsed = ref(localStorage.getItem(COLLAPSE_KEY) === '1')
 const userStore = useUserStore()
 
@@ -15,7 +15,8 @@ function toggle() {
 
 // 整页刷新后store重建:有token但无用户信息时统一补拉,供侧边栏/顶栏/页面共用
 onMounted(async () => {
-  if (window.innerWidth < 1024 && !collapsed.value) {
+  // 仅窄屏(平板以下)自动折叠,桌面宽度不打扰
+  if (window.innerWidth < 768 && !collapsed.value) {
     collapsed.value = true
     localStorage.setItem(COLLAPSE_KEY, '1')
   }

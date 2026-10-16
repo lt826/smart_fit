@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Bot,
@@ -12,15 +12,17 @@ import {
 import PageHeader from '@/components/PageHeader.vue'
 import { askRag, generatePlan, searchTest } from '@/api/rag'
 import { useUserStore } from '@/stores/user'
+import { useQaStore } from '@/stores/qa'
 
 const userStore = useUserStore()
+const qaStore = useQaStore()
 const isAdmin = userStore.userInfo?.role === 'admin'
 const isVip = userStore.userInfo?.level === 1 && userStore.userInfo?.role === 'member'
 
 const activeTab = ref('qa')
 
-/* ===== 问答 ===== */
-const messages = ref([])
+/* ===== 问答(会话存qaStore:切页保留,退出登录归档到历史) ===== */
+const messages = computed(() => qaStore.displayMessages)
 const input = ref('')
 const asking = ref(false)
 const chatBox = ref()
@@ -35,16 +37,20 @@ const suggestions = [
 async function ask(question) {
   const q = (question || input.value).trim()
   if (!q || asking.value) return
+  if (qaStore.viewingId) {
+    ElMessage.info('正在查看历史对话，点击「返回当前对话」后可继续提问')
+    return
+  }
   input.value = ''
   asking.value = true
-  messages.value.push({ role: 'user', text: q })
+  qaStore.push({ role: 'user', text: q })
   await scrollBottom()
 
   try {
     const d = await askRag(q)
-    messages.value.push({ role: 'ai', text: d.answer, refused: d.isRefused })
+    qaStore.push({ role: 'ai', text: d.answer, refused: d.isRefused })
   } catch {
-    messages.value.push({ role: 'ai', text: '服务暂时不可用，请稍后重试', refused: true })
+    qaStore.push({ role: 'ai', text: '服务暂时不可用，请稍后重试', refused: true })
   } finally {
     asking.value = false
     await scrollBottom()
@@ -113,12 +119,12 @@ async function runTest() {
   }
 }
 
-onMounted(() => {
-  messages.value.push({
-    role: 'ai',
-    text: '您好，我是智练健身助手。可以问我场馆规则、课程安排、健身知识等问题，回答会附上引用来源。',
-  })
-})
+// 恢复该用户的当前会话(切页/刷新不丢);等待userInfo就绪再init,避免刷新时序落到guest桶
+watch(
+  () => userStore.userInfo?.username,
+  u => { if (u) qaStore.init(u) },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -140,6 +146,10 @@ onMounted(() => {
     <!-- ===== 问答 ===== -->
     <div v-show="activeTab === 'qa'" class="qa-layout">
       <div class="chat-panel">
+        <div v-if="qaStore.viewingId" class="viewing-banner">
+          <span>正在查看历史对话</span>
+          <button type="button" @click="qaStore.backToCurrent()">返回当前对话</button>
+        </div>
         <div ref="chatBox" class="chat-messages">
           <TransitionGroup name="msg">
             <div v-for="(msg, i) in messages" :key="i" class="msg-row" :class="msg.role">
@@ -178,19 +188,43 @@ onMounted(() => {
           <div class="input-row">
             <el-input
               v-model="input"
-              placeholder="输入你的问题..."
+              :placeholder="qaStore.viewingId ? '查看历史对话中…' : '输入你的问题...'"
               size="large"
-              :disabled="asking"
+              :disabled="asking || !!qaStore.viewingId"
               @keyup.enter="ask()"
             />
-            <button class="send-btn" :disabled="asking || !input.trim()" @click="ask()">
+            <button class="send-btn" :disabled="asking || !input.trim() || !!qaStore.viewingId" @click="ask()">
               <Send :size="17" :stroke-width="2" />
             </button>
           </div>
         </div>
       </div>
 
-
+      <!-- 历史对话面板 -->
+      <div class="history-panel">
+        <div class="hp-head">
+          <b>历史对话</b>
+          <button class="hp-new" type="button" :disabled="!!qaStore.viewingId" @click="qaStore.newChat()">新建对话</button>
+        </div>
+        <div class="hp-tip">当前对话自动保存，退出登录后归档到此处</div>
+        <div class="hp-list">
+          <div
+            v-for="h in qaStore.history"
+            :key="h.id"
+            class="hp-item"
+            :class="{ active: h.id === qaStore.viewingId }"
+            @click="qaStore.openHistory(h.id)"
+          >
+            <b class="hp-title">{{ h.title }}</b>
+            <span class="hp-meta">{{ h.time }} · {{ h.count }} 问</span>
+            <i class="hp-del" title="删除" @click.stop="qaStore.removeHistory(h.id)">×</i>
+          </div>
+          <div v-if="!qaStore.history.length" class="hp-empty">暂无历史对话</div>
+        </div>
+        <button v-if="qaStore.history.length" class="hp-clear" type="button" @click="qaStore.clearHistory()">
+          清空历史
+        </button>
+      </div>
     </div>
 
     <!-- ===== AI计划 ===== -->
@@ -327,9 +361,144 @@ onMounted(() => {
 /* ============================================================ */
 .qa-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 262px;
   gap: 14px;
   height: calc(100vh - 160px);
+}
+
+@media (max-width: 1080px) {
+  .qa-layout {
+    grid-template-columns: 1fr;
+  }
+  .history-panel {
+    max-height: 220px;
+  }
+}
+
+/* 历史对话面板 */
+.history-panel {
+  background: #16191f;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--sf-radius);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.hp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 6px;
+}
+.hp-head b {
+  font-size: 14px;
+  color: #e8eaee;
+}
+.hp-new {
+  font-size: 12px;
+  color: #ff8f6f;
+  background: rgba(255, 91, 46, 0.1);
+  border: 1px solid rgba(255, 91, 46, 0.35);
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.hp-new:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.hp-tip {
+  padding: 0 14px 10px;
+  font-size: 11px;
+  color: #7a8494;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.hp-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+.hp-list::-webkit-scrollbar { width: 4px; }
+.hp-list::-webkit-scrollbar-thumb { background: #333a45; border-radius: 4px; }
+.hp-item {
+  position: relative;
+  padding: 9px 26px 9px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.hp-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.hp-item.active {
+  background: rgba(255, 91, 46, 0.08);
+  border-color: rgba(255, 91, 46, 0.35);
+}
+.hp-title {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #dce2eb;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hp-meta {
+  display: block;
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: #7a8494;
+}
+.hp-del {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  font-style: normal;
+  font-size: 13px;
+  color: #7a8494;
+  cursor: pointer;
+  display: none;
+}
+.hp-item:hover .hp-del { display: block; }
+.hp-del:hover { color: #ff8fa8; }
+.hp-empty {
+  padding: 22px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: #7a8494;
+}
+.hp-clear {
+  margin: 8px 14px 14px;
+  padding: 6px;
+  font-size: 12px;
+  color: #7a8494;
+  background: none;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.hp-clear:hover {
+  color: #ff8fa8;
+  border-color: rgba(255, 143, 168, 0.4);
+}
+.viewing-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  color: #ffc07a;
+  background: rgba(255, 184, 107, 0.08);
+  border-bottom: 1px solid rgba(255, 184, 107, 0.25);
+}
+.viewing-banner button {
+  font-size: 12px;
+  color: #ff8f6f;
+  background: none;
+  border: 1px solid rgba(255, 91, 46, 0.4);
+  border-radius: 999px;
+  padding: 2px 10px;
+  cursor: pointer;
 }
 
 .chat-panel {
