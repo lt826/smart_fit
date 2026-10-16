@@ -13,8 +13,9 @@ export const searchTest = question => request.post('/rag/search-test', { questio
 /** 知识库文档列表 */
 export const getKbDocuments = () => request.get('/rag/documents')
 
-/** 上传文档(走完整管线) */
-export const uploadKbDocument = data => request.post('/rag/documents', data)
+/** 上传文档(走完整管线,含embedding向量化,耗时较长) */
+export const uploadKbDocument = data =>
+  request.post('/rag/documents', data, { timeout: 120000 })
 
 /** 删除文档 */
 export const deleteKbDocument = id => request.delete(`/rag/documents/${id}`)

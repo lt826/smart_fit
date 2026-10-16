@@ -37,8 +37,9 @@ public class KbService {
 
     /**
      * 管线入口:创建文档→清洗→切分→向量化→入库(全流程)
+     * 不加事务:embedding远程调用耗时长,包在事务里会长期占用DB连接拖垮连接池;
+     * 各步骤逐条落库自动提交,中途失败文档标status=4,删除重传即可
      */
-    @Transactional
     public KbDocument processDocument(String title, String content, String source, String sourceType, Long uploadedBy) {
         // 1.建文档记录
         KbDocument doc = new KbDocument();
@@ -136,12 +137,12 @@ public class KbService {
                 }
             }
             chunks.add(text.substring(start, end).trim());
-            start = end - CHUNK_OVERLAP;
-            if (start < 0) start = 0;
-            // 防止无限循环(重叠>=块大小时)
-            if (CHUNK_OVERLAP >= CHUNK_SIZE) {
-                start = end;
+            int next = end - CHUNK_OVERLAP;
+            // 兜底:尾块长度<=重叠窗口时 next 不再前进,必须放弃重叠直接推进,否则死循环OOM
+            if (CHUNK_OVERLAP >= CHUNK_SIZE || next <= start) {
+                next = end;
             }
+            start = Math.max(next, 0);
         }
         return chunks;
     }

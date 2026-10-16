@@ -18,6 +18,10 @@ spring:
     url: jdbc:mysql://localhost:3306/smartfit_gym?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: root
     password: "${DB_PASSWORD:123456}"
+    hikari:
+      maximum-pool-size: 20        # 10→20:定时任务批量遍历+RAG长请求并发时避免池耗尽
+      connection-timeout: 8000     # 等不到连接8秒快速报错,不让请求无限挂起拖死Tomcat
+      leak-detection-threshold: 60000  # 连接借出超60s打警告+堆栈,泄漏代码直接定位
 
 smartfit:
   upload-dir: uploads

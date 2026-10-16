@@ -31,7 +31,24 @@ public class ZhipuClient {
     @Value("${zhipu.embedding-model}")
     private String embeddingModel;
 
-    private final RestTemplate rest = new RestTemplate();
+    private final RestTemplate rest;
+
+    public ZhipuClient(
+            @Value("${zhipu.api-key}") String apiKey,
+            @Value("${zhipu.base-url}") String baseUrl,
+            @Value("${zhipu.chat-model}") String chatModel,
+            @Value("${zhipu.embedding-model}") String embeddingModel) {
+        this.apiKey = apiKey;
+        this.baseUrl = baseUrl;
+        this.chatModel = chatModel;
+        this.embeddingModel = embeddingModel;
+        // 必须设超时:默认无限等待,智谱网络抖动挂起会长期占用DB连接(事务内调用时)拖死连接池
+        org.springframework.http.client.SimpleClientHttpRequestFactory f =
+                new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        f.setConnectTimeout(5000);
+        f.setReadTimeout(90000);
+        this.rest = new RestTemplate(f);
+    }
 
     /**
      * 对话补全

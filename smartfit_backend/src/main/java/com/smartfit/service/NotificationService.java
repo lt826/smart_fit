@@ -117,8 +117,8 @@ public class NotificationService {
     /**
      * 课前提醒:2小时内开课的已确认预约,给会员发REMIND通知
      * 去重:同一预约单只提醒一次(related_type=BOOKING + related_id 唯一判定)
+     * 不加事务:逐条独立提交,避免大批量循环时长事务占用DB连接
      */
-    @Transactional
     public int sendCourseReminders() {
         LocalDateTime now = LocalDateTime.now();
         List<Booking> confirmed = bookingMapper.selectList(new LambdaQueryWrapper<Booking>()
