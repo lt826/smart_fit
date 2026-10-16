@@ -13,6 +13,9 @@ export const searchTest = question => request.post('/rag/search-test', { questio
 /** 知识库文档列表 */
 export const getKbDocuments = () => request.get('/rag/documents')
 
+/** 文档的分块内容(管理员查看) */
+export const getKbChunks = id => request.get(`/rag/documents/${id}/chunks`)
+
 /** 上传文档(走完整管线,含embedding向量化,耗时较长) */
 export const uploadKbDocument = data =>
   request.post('/rag/documents', data, { timeout: 120000 })

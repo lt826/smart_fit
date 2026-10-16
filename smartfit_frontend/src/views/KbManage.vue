@@ -1,15 +1,32 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { FileText, Trash2, Upload } from 'lucide-vue-next'
+import { Eye, FileText, Trash2, Upload } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import { deleteKbDocument, getKbDocuments, uploadKbDocument } from '@/api/rag'
+import { deleteKbDocument, getKbChunks, getKbDocuments, uploadKbDocument } from '@/api/rag'
 
 const loading = ref(false)
 const list = ref([])
 
 const statusText = { 0: '待处理', 1: '已清洗', 2: '已切分', 3: '已入库', 4: '失败' }
 const statusTag = { 0: 'info', 1: 'info', 2: 'warning', 3: 'success', 4: 'danger' }
+
+/* 查看分块 */
+const viewVisible = ref(false)
+const viewLoading = ref(false)
+const viewDoc = ref(null)
+const chunks = ref([])
+
+async function onView(row) {
+  viewDoc.value = row
+  viewVisible.value = true
+  viewLoading.value = true
+  try {
+    chunks.value = await getKbChunks(row.id)
+  } finally {
+    viewLoading.value = false
+  }
+}
 
 const uploadVisible = ref(false)
 const uploading = ref(false)
@@ -98,9 +115,12 @@ onMounted(load)
         <el-table-column label="上传时间" width="150">
           <template #default="{ row }">{{ fmt(row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="80" fixed="right">
+        <el-table-column label="操作" width="110" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" text type="danger" @click="onDelete(row)">
+            <el-button size="small" text type="primary" title="查看分块" @click="onView(row)">
+              <Eye :size="13" />
+            </el-button>
+            <el-button size="small" text type="danger" title="删除" @click="onDelete(row)">
               <Trash2 :size="13" />
             </el-button>
           </template>
@@ -140,6 +160,23 @@ onMounted(load)
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 查看分块 -->
+    <el-dialog v-model="viewVisible" width="640px" top="6vh">
+      <template #header>
+        <div class="view-head">
+          <b>{{ viewDoc?.title }}</b>
+          <span>{{ chunks.length }} 个分块 · 向量模型 {{ chunks[0]?.embeddingModel || 'embedding-3' }} · 每块即检索单元</span>
+        </div>
+      </template>
+      <div v-loading="viewLoading" class="chunk-list">
+        <div v-for="c in chunks" :key="c.id" class="chunk-item">
+          <div class="chunk-tag">第 {{ c.chunkIndex + 1 }} 块 · {{ c.content.length }} 字</div>
+          <p class="chunk-text">{{ c.content }}</p>
+        </div>
+        <div v-if="!viewLoading && !chunks.length" class="chunk-empty">暂无分块（文档可能未完成处理）</div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -162,6 +199,37 @@ onMounted(load)
 
 .doc-cell { display: flex; align-items: center; gap: 10px; }
 .doc-icon { color: #ff8f6f; flex-shrink: 0; }
+
+/* 查看分块弹窗 */
+:deep(.el-dialog) {
+  background: #16191f;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+:deep(.el-dialog__title) { color: #f2f4f7; }
+.view-head { display: flex; flex-direction: column; gap: 4px; }
+.view-head b { font-size: 15px; color: #f2f4f7; }
+.view-head span { font-size: 12px; color: #7a8494; }
+.chunk-list { max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.chunk-list::-webkit-scrollbar { width: 4px; }
+.chunk-list::-webkit-scrollbar-thumb { background: #333a45; border-radius: 4px; }
+.chunk-item {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.chunk-tag {
+  display: inline-block;
+  font-size: 10.5px;
+  color: #ff8f6f;
+  background: rgba(255, 91, 46, 0.1);
+  border: 1px solid rgba(255, 91, 46, 0.3);
+  border-radius: 999px;
+  padding: 1px 9px;
+  margin-bottom: 7px;
+}
+.chunk-text { margin: 0; font-size: 13px; line-height: 1.7; color: #c9d1dc; white-space: pre-wrap; }
+.chunk-empty { padding: 30px 0; text-align: center; font-size: 13px; color: #7a8494; }
 .doc-title { color: #e8eaee; font-weight: 600; font-size: 13.5px; }
 .doc-source { color: #565f6e; font-size: 11.5px; }
 

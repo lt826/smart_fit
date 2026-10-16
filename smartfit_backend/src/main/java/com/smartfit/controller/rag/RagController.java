@@ -88,6 +88,12 @@ public class RagController {
     }
 
     @cn.dev33.satoken.annotation.SaCheckRole("admin")
+    @GetMapping("/documents/{id}/chunks")
+    public Result<List<com.smartfit.entity.KbChunk>> listChunks(@PathVariable Long id) {
+        return Result.ok(kbService.listChunks(id));
+    }
+
+    @cn.dev33.satoken.annotation.SaCheckRole("admin")
     @DeleteMapping("/documents/{id}")
     public Result<Void> deleteDocument(@PathVariable Long id) {
         kbService.deleteDocument(id);

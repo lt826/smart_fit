@@ -153,6 +153,15 @@ public class KbService {
                 new LambdaQueryWrapper<KbDocument>().orderByDesc(KbDocument::getId));
     }
 
+    /** 文档的分块内容(管理员查看用,排除向量大字段,按块序号排序) */
+    public List<KbChunk> listChunks(Long documentId) {
+        return kbChunkMapper.selectList(new LambdaQueryWrapper<KbChunk>()
+                .select(KbChunk::getId, KbChunk::getDocumentId, KbChunk::getChunkIndex,
+                        KbChunk::getContent, KbChunk::getTokenCount, KbChunk::getEmbeddingModel)
+                .eq(KbChunk::getDocumentId, documentId)
+                .orderByAsc(KbChunk::getChunkIndex));
+    }
+
     /** 删除文档及其分块 */
     @Transactional
     public void deleteDocument(Long id) {
