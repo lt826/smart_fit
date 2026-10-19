@@ -11,7 +11,6 @@ import {
   Flame,
   MapPin,
   Medal,
-  MoveRight,
   ScanLine,
   ShieldCheck,
   Sparkles,
@@ -372,25 +371,6 @@ onBeforeUnmount(() => {
                 <span class="news-text">{{ n.text }}</span>
               </div>
               <span class="news-time">{{ n.time }}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===== 业务闭环 ===== -->
-      <section class="section section-alt">
-        <div class="container">
-          <div class="loop reveal">
-            <div class="loop-head">
-              <span class="trust-dot" />
-              <strong>完整业务闭环</strong>
-              <span>每一步都有系统兜底</span>
-            </div>
-            <div class="loop-steps">
-              <template v-for="(s, i) in ['资源发布', '时段查询', '预约申请', '冲突校验', '审核确认', '服务核销', '评价统计']" :key="s">
-                <span class="loop-step">{{ s }}</span>
-                <MoveRight v-if="i < 6" :size="15" class="loop-arrow" />
-              </template>
             </div>
           </div>
         </div>
@@ -1056,44 +1036,6 @@ onBeforeUnmount(() => {
   color: #565f6e;
 }
 
-/* ===== 业务闭环 ===== */
-.loop {
-  background: linear-gradient(120deg, #171a20, #221812);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: var(--sf-radius);
-  padding: 22px 26px;
-}
-.loop-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--sf-accent);
-  margin-bottom: 14px;
-}
-.loop-head strong {
-  letter-spacing: 1px;
-}
-.loop-head span {
-  color: #667080;
-  font-size: 12px;
-}
-.loop-steps {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.loop-step {
-  padding: 6px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  font-size: 12.5px;
-  color: #aab2bf;
-}
-.loop-arrow {
-  color: var(--sf-accent);
-  flex-shrink: 0;
-}
 
 /* ===== 页脚 ===== */
 .site-footer {

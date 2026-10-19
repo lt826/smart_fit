@@ -11,7 +11,6 @@ import {
   Dumbbell,
   Flame,
   Medal,
-  MoveRight,
   ScanLine,
   ShieldCheck,
   Star,
@@ -220,8 +219,6 @@ const quickActions = computed(() => {
     { label: '我的预约', icon: CalendarCheck, path: '/bookings' },
   ]
 })
-
-const bizLoop = ['资源发布', '时段查询', '预约申请', '冲突校验', '审核确认', '服务核销', '评价统计']
 
 const statusTag = { 进行中: 'success', 即将开始: 'warning', 已结束: 'info' }
 const typeTag = { 团课: 'danger', 私教: 'warning', 场地: 'info', group: 'danger', pt: 'warning', venue: 'info' }
@@ -640,21 +637,6 @@ function ringStyle(pct) {
             <span>{{ role === 'admin' ? '今日预约' : '带课人次' }}</span>
           </div>
         </div>
-      </div>
-    </section>
-
-    <!-- 业务闭环 -->
-    <section class="loop-strip">
-      <div class="loop-head">
-        <span class="live-dot" />
-        <strong>业务闭环</strong>
-        <span>每一步都有系统兜底</span>
-      </div>
-      <div class="loop-steps">
-        <template v-for="(step, i) in bizLoop" :key="step">
-          <span class="loop-step">{{ step }}</span>
-          <MoveRight v-if="i < bizLoop.length - 1" :size="15" class="loop-arrow" />
-        </template>
       </div>
     </section>
   </div>
@@ -1442,44 +1424,6 @@ function ringStyle(pct) {
 }
 
 /* ===== 业务闭环 ===== */
-.loop-strip {
-  background: linear-gradient(120deg, #171a20, #211812);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: var(--sf-radius);
-  padding: 16px 20px;
-  color: #fff;
-}
-.loop-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--sf-accent);
-  margin-bottom: 11px;
-}
-.loop-head strong {
-  letter-spacing: 1px;
-}
-.loop-head span {
-  color: #667080;
-  font-size: 12px;
-}
-.loop-steps {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.loop-step {
-  padding: 5px 13px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  font-size: 12px;
-  color: #aab2bf;
-}
-.loop-arrow {
-  color: var(--sf-accent);
-  flex-shrink: 0;
-}
 
 /* ===== 响应式 ===== */
 @media (max-width: 1200px) {
