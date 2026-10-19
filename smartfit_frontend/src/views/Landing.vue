@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowRight,
@@ -23,75 +23,96 @@ import {
 import BaseChart from '@/components/BaseChart.vue'
 import PulseLine from '@/components/PulseLine.vue'
 import SquatFigure from '@/components/SquatFigure.vue'
+import request from '@/api/request'
 
 const router = useRouter()
 
-/* ===== 数字滚动(定时器驱动,环境兼容) ===== */
-const counters = ref([
-  { value: 1200, display: 0, suffix: '+', label: '认证教练入驻' },
-  { value: 300, display: 0, suffix: '+', label: '精品课程场次' },
-  { value: 98, display: 0, suffix: '%', label: '会员好评率' },
-  { value: 52, display: 0, suffix: '万+', label: '累计训练人次' },
-])
+/* ===== 真实数据(免登录公开接口) ===== */
+const landing = ref(null)
+onMounted(async () => {
+  try {
+    landing.value = await request.get('/stats/landing')
+    startCount()
+  } catch { /* 接口失败保持0值展示 */ }
+})
+
+/* ===== 数字滚动(数据到达后驱动) ===== */
+const counters = computed(() => {
+  const d = landing.value || {}
+  return [
+    { value: Number(d.coachCount) || 0, suffix: ' 位', label: '认证教练' },
+    { value: Number(d.courseCount) || 0, suffix: ' 门', label: '在售课程资源' },
+    { value: Number(d.memberCount) || 0, suffix: ' 位', label: '注册会员' },
+    { value: Number(d.totalBookings) || 0, suffix: '+', label: '累计训练预约' },
+  ]
+})
+const shown = ref([0, 0, 0, 0])
 let countTimer = null
-onMounted(() => {
+function startCount() {
+  clearInterval(countTimer)
   const step = () => {
     let done = true
-    counters.value.forEach(c => {
-      if (c.display < c.value) {
-        c.display = Math.min(c.value, c.display + Math.max(1, Math.ceil(c.value / 40)))
-        if (c.display < c.value) done = false
+    counters.value.forEach((c, i) => {
+      if (shown.value[i] < c.value) {
+        shown.value[i] = Math.min(c.value, shown.value[i] + Math.max(1, Math.ceil(c.value / 30)))
+        if (shown.value[i] < c.value) done = false
       }
     })
     if (done) clearInterval(countTimer)
   }
   countTimer = setInterval(step, 40)
-})
-
-/* ===== 时段热度图(暗色) ===== */
-const heatOption = {
-  grid: { top: 22, left: 4, right: 6, bottom: 4, containLabel: true },
-  tooltip: {
-    trigger: 'axis',
-    axisPointer: { type: 'shadow' },
-    backgroundColor: '#1d2129',
-    borderColor: 'rgba(255,255,255,0.1)',
-    textStyle: { color: '#d6dae1' },
-    formatter: p => `${p[0].name} 时段 · ${p[0].value} 单预约`,
-  },
-  xAxis: {
-    type: 'category',
-    data: ['08-10', '10-12', '12-14', '14-16', '16-18', '18-20', '20-22'],
-    axisTick: { show: false },
-    axisLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } },
-    axisLabel: { color: '#7a8494' },
-  },
-  yAxis: {
-    type: 'value',
-    splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } },
-    axisLabel: { color: '#7a8494' },
-  },
-  series: [
-    {
-      type: 'bar',
-      data: [46, 72, 38, 65, 118, 156, 89],
-      barWidth: '44%',
-      itemStyle: {
-        borderRadius: [4, 4, 0, 0],
-        color: {
-          type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-          colorStops: [
-            { offset: 0, color: '#ffb86b' },
-            { offset: 1, color: '#ff5b2e' },
-          ],
-        },
-      },
-    },
-  ],
 }
 
-/* ===== 内容数据 ===== */
-const venues = ['滨江旗舰店', '高新园区店', '钱江新城店', '未来科技城店', '西溪湿地店', '奥体中心店']
+/* ===== 时段热度图(真实数据) ===== */
+const heatOption = computed(() => {
+  const heat = landing.value?.hourlyHeat || []
+  return {
+    grid: { top: 22, left: 4, right: 6, bottom: 4, containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      backgroundColor: '#1d2129',
+      borderColor: 'rgba(255,255,255,0.1)',
+      textStyle: { color: '#d6dae1' },
+      formatter: p => `${p[0].name} 时段 · ${p[0].value} 单预约`,
+    },
+    xAxis: {
+      type: 'category',
+      data: heat.map(h => h.range),
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } },
+      axisLabel: { color: '#7a8494' },
+    },
+    yAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } },
+      axisLabel: { color: '#7a8494' },
+    },
+    series: [
+      {
+        type: 'bar',
+        data: heat.map(h => h.count),
+        barWidth: '44%',
+        itemStyle: {
+          borderRadius: [4, 4, 0, 0],
+          color: {
+            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+            colorStops: [
+              { offset: 0, color: '#ffb86b' },
+              { offset: 1, color: '#ff5b2e' },
+            ],
+          },
+        },
+      },
+    ],
+  }
+})
+
+/* ===== 内容数据(真实) ===== */
+const venues = computed(() => landing.value?.venues || [])
+const hotCourses = computed(() => landing.value?.hotCourses || [])
+const news = computed(() => landing.value?.events || [])
+const typeText = { group: '团课', pt: '私教' }
 
 const features = [
   { icon: CalendarCheck, title: '一键预约', desc: '团课、私教与场地三类资源统一预约，开放时段与剩余名额实时可见。' },
@@ -123,14 +144,6 @@ const advantages = [
   { icon: ShieldCheck, title: '并发安全引擎', desc: '乐观锁扣减名额 + 数据库唯一约束兜底，高峰期两笔并发请求仅一笔成功，答辩演示可复现。' },
   { icon: BookOpen, title: 'RAG 可信问答', desc: '回答强制展示引用来源，检索无依据直接拒答，对抗大模型幻觉，知识管线全程可视化。' },
   { icon: Flame, title: '信用与权益体系', desc: '信用分约束爽约行为，等级权益全部配置化驱动，新增等级零代码改动。' },
-]
-
-const news = [
-  { tag: '预约', type: 't-primary', text: '小李 预约了 王教练的动感单车团课', time: '2 分钟前' },
-  { tag: '公告', type: 't-warning', text: '李教练 发布了周六搏击操场次公告', time: '9 分钟前' },
-  { tag: '核销', type: 't-success', text: '小张 完成私教增肌课签到核销', time: '16 分钟前' },
-  { tag: 'AI', type: 't-danger', text: '小陈 生成了本周减脂训练计划', time: '32 分钟前' },
-  { tag: '系统', type: 't-info', text: '系统自动取消 1 笔超时未支付预约', time: '1 小时前' },
 ]
 
 /* ===== 滚动渐显 + 回顶 ===== */
@@ -218,7 +231,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="hero-trust">
               <span class="trust-dot" />
-              <span>今日已有 <b>486</b> 人完成训练预约 · 场馆当前开放中</span>
+              <span>今日已有 <b>{{ landing?.todayBookings ?? '—' }}</b> 人完成训练预约 · 教练平均 <b>{{ landing?.coachAvgScore ?? '—' }}</b> 分 · 场馆当前开放中</span>
             </div>
           </div>
           <div class="hero-visual">
@@ -230,7 +243,7 @@ onBeforeUnmount(() => {
               <ScanLine :size="14" :stroke-width="2" />核销完成
             </div>
             <div class="float-chip chip-c">
-              <Star :size="14" :stroke-width="2" />4.9 分
+              <Star :size="14" :stroke-width="2" />{{ landing?.coachAvgScore ?? '—' }} 分
             </div>
           </div>
         </div>
@@ -241,27 +254,35 @@ onBeforeUnmount(() => {
       <section id="data" class="section">
         <div class="container">
           <div class="data-grid">
-            <div v-for="c in counters" :key="c.label" class="data-item reveal">
+            <div v-for="(c, i) in counters" :key="c.label" class="data-item reveal">
               <div class="data-value">
-                <b>{{ c.display.toLocaleString() }}</b><span>{{ c.suffix }}</span>
+                <b>{{ shown[i].toLocaleString() }}</b><span>{{ c.suffix }}</span>
               </div>
               <div class="data-label">{{ c.label }}</div>
             </div>
           </div>
           <div class="data-extra">
             <div class="data-card reveal">
-              <div class="data-card-title">今日时段热度</div>
+              <div class="data-card-title">时段热度 <em class="live-mark">实时数据</em></div>
               <BaseChart :option="heatOption" height="216px" />
             </div>
             <div class="data-card reveal">
-              <div class="data-card-title">直营场馆</div>
-              <div class="venue-strip">
-                <span v-for="v in venues" :key="v" class="venue-chip">
-                  <MapPin :size="13" :stroke-width="2" />{{ v }}
-                </span>
+              <div class="data-card-title">热门课程 <em class="live-mark">按预约量</em></div>
+              <div class="hot-grid">
+                <div v-for="h in hotCourses" :key="h.name" class="hot-card"
+                  :style="h.image ? { backgroundImage: `url(${h.image})` } : {}">
+                  <span class="hot-type">{{ typeText[h.type] || h.type }}</span>
+                  <div class="hot-meta">
+                    <b>{{ h.name }}</b>
+                    <span>{{ h.booked }} 人次预约</span>
+                  </div>
+                </div>
               </div>
-              <div class="data-card-hint">覆盖 <b>6</b> 大核心商圈 · <b>32</b> 间专业教室</div>
             </div>
+          </div>
+          <div class="venue-line reveal">
+            <span class="venue-line-label"><MapPin :size="14" :stroke-width="2" />场馆设施</span>
+            <span v-for="v in venues" :key="v" class="venue-pill">{{ v }}</span>
           </div>
         </div>
       </section>
@@ -750,31 +771,95 @@ onBeforeUnmount(() => {
   color: #e8eaee;
   margin-bottom: 8px;
 }
-.venue-strip {
+.venue-line {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 9px;
-  min-height: 88px;
-  align-content: flex-start;
+  gap: 10px;
+  margin-top: 22px;
 }
-.venue-chip {
+.venue-line-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 13px;
+  font-size: 13px;
+  color: #8a92a0;
+  margin-right: 4px;
+}
+.venue-pill {
+  padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(255, 91, 46, 0.1);
-  border: 1px solid rgba(255, 91, 46, 0.22);
+  background: rgba(255, 91, 46, 0.08);
+  border: 1px solid rgba(255, 91, 46, 0.2);
   color: #ff8f6f;
   font-size: 12.5px;
 }
-.data-card-hint {
-  margin-top: 14px;
-  font-size: 12.5px;
-  color: #667080;
+.live-mark {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #5ad4bd;
+  background: rgba(62, 200, 176, 0.1);
+  border: 1px solid rgba(62, 200, 176, 0.3);
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-left: 8px;
+  vertical-align: 1px;
 }
-.data-card-hint b {
-  color: #ffb86b;
+.hot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 4px;
+}
+.hot-card {
+  position: relative;
+  height: 96px;
+  border-radius: 10px;
+  background: #1d2129 center / cover no-repeat;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+.hot-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(14, 16, 19, 0.05) 30%, rgba(14, 16, 19, 0.88) 100%);
+}
+.hot-type {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  z-index: 1;
+  font-size: 10px;
+  color: #ff8f6f;
+  background: rgba(20, 22, 26, 0.72);
+  border: 1px solid rgba(255, 143, 111, 0.3);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.hot-meta {
+  position: relative;
+  z-index: 1;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hot-meta b {
+  font-size: 12.5px;
+  color: #f2f4f7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.hot-meta span {
+  font-size: 10.5px;
+  color: rgba(220, 226, 235, 0.75);
 }
 
 /* ===== 产品能力 ===== */
@@ -1135,6 +1220,9 @@ onBeforeUnmount(() => {
   .sol-grid,
   .adv-grid {
     grid-template-columns: 1fr;
+  }
+  .hot-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 </style>

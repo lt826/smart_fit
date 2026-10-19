@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.smartfit.entity.Booking;
 import com.smartfit.entity.Coach;
 import com.smartfit.entity.Member;
+import com.smartfit.entity.Resource;
 import com.smartfit.entity.Review;
 import com.smartfit.entity.TimeSlot;
 import com.smartfit.entity.Transaction;
@@ -153,6 +154,102 @@ public class StatsService {
             out.add(row);
         });
         return out;
+    }
+
+    /**
+     * 落地页真实数据(免登录):计数指标/时段热度/场地/热门课程封面/最新动态
+     */
+    public Map<String, Object> landingData() {
+        LocalDateTime now = LocalDateTime.now();
+        Map<String, Object> m = new LinkedHashMap<>();
+        // 计数
+        m.put("coachCount", coachMapper.selectCount(null));
+        m.put("memberCount", memberMapper.selectCount(null));
+        var resources = resourceMapper.selectList(new LambdaQueryWrapper<Resource>()
+                .eq(Resource::getStatus, 1));
+        m.put("courseCount", resources.stream().filter(r -> !"venue".equals(r.getType())).count());
+        m.put("totalBookings", bookingMapper.selectCount(null));
+        m.put("todayBookings", bookingMapper.selectCount(new LambdaQueryWrapper<Booking>()
+                .ge(Booking::getCreatedAt, now.toLocalDate().atStartOfDay())));
+        // 好评率:4星及以上占比(总10分制按星级存1-5)
+        var reviews = reviewMapper.selectList(null);
+        long good = reviews.stream().filter(r -> r.getScore() != null && r.getScore() >= 4).count();
+        m.put("reviewCount", reviews.size());
+        m.put("goodRate", reviews.isEmpty() ? 0
+                : Math.round(good * 1000.0 / reviews.size()) / 10.0);
+        // 教练平均分(10分制)
+        var coaches = coachMapper.selectList(null);
+        m.put("coachAvgScore", coaches.isEmpty() ? 0
+                : Math.round(coaches.stream().filter(c -> c.getAvgScore() != null)
+                        .mapToDouble(c -> c.getAvgScore().doubleValue()).average().orElse(0) * 10) / 10.0);
+        // 场馆设施(真实场地资源)
+        m.put("venues", resources.stream().filter(r -> "venue".equals(r.getType()))
+                .map(Resource::getName).toList());
+        // 时段热度
+        m.put("hourlyHeat", hourlyHeat());
+        // 热门课程封面(按历史预约量取6)
+        Map<Long, Long> bookingCount = new HashMap<>();
+        bookingMapper.selectList(null).forEach(b ->
+                bookingCount.merge(b.getSlotId(), 1L, Long::sum));
+        Map<Long, Long> resourceBooked = new HashMap<>();
+        timeSlotMapper.selectList(null).forEach(s -> {
+            Long bc = bookingCount.get(s.getId());
+            if (bc != null) {
+                resourceBooked.merge(s.getResourceId(), bc, Long::sum);
+            }
+        });
+        List<Map<String, Object>> hot = new ArrayList<>();
+        resources.stream()
+                .filter(r -> !"venue".equals(r.getType()) && r.getImageUrl() != null)
+                .sorted((a, b) -> Long.compare(
+                        resourceBooked.getOrDefault(b.getId(), 0L),
+                        resourceBooked.getOrDefault(a.getId(), 0L)))
+                .limit(6)
+                .forEach(r -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("name", r.getName());
+                    row.put("type", r.getType());
+                    row.put("image", r.getImageUrl());
+                    row.put("booked", resourceBooked.getOrDefault(r.getId(), 0L));
+                    hot.add(row);
+                });
+        m.put("hotCourses", hot);
+        // 最新动态(真实事件:预约/核销/评价)
+        List<Map<String, Object>> events = new ArrayList<>();
+        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("MM-dd HH:mm");
+        bookingMapper.selectList(new LambdaQueryWrapper<Booking>()
+                        .in(Booking::getStatus, "CONFIRMED", "COMPLETED")
+                        .orderByDesc(Booking::getCreatedAt).last("limit 6"))
+                .forEach(b -> {
+                    TimeSlot slot = timeSlotMapper.selectById(b.getSlotId());
+                    Resource r = slot != null ? resourceMapper.selectById(slot.getResourceId()) : null;
+                    String name = r != null ? r.getName() : "课程";
+                    Map<String, Object> e = new LinkedHashMap<>();
+                    boolean done = "COMPLETED".equals(b.getStatus());
+                    e.put("tag", done ? "核销" : "预约");
+                    e.put("type", done ? "t-success" : "t-primary");
+                    e.put("text", "会员完成了『" + name + "』的"
+                            + (done ? "到店核销" : "课程预约"));
+                    e.put("time", b.getCreatedAt() != null ? b.getCreatedAt().format(dtf) : "");
+                    events.add(e);
+                });
+        var latestReviews = reviewMapper.selectList(new LambdaQueryWrapper<Review>()
+                .isNotNull(Review::getContent).orderByDesc(Review::getCreatedAt).last("limit 3"));
+        for (Review rv : latestReviews) {
+            TimeSlot slot = timeSlotMapper.selectById(
+                    bookingMapper.selectById(rv.getBookingId()) != null
+                            ? bookingMapper.selectById(rv.getBookingId()).getSlotId() : 0L);
+            Resource r = slot != null ? resourceMapper.selectById(slot.getResourceId()) : null;
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("tag", "评价");
+            e.put("type", "t-warning");
+            e.put("text", "『" + (r != null ? r.getName() : "课程") + "』获得 " + rv.getScore() + " 星评价");
+            e.put("time", rv.getCreatedAt() != null ? rv.getCreatedAt().format(dtf) : "");
+            events.add(e);
+        }
+        events.sort((a, b) -> String.valueOf(b.get("time")).compareTo(String.valueOf(a.get("time"))));
+        m.put("events", events.stream().limit(8).toList());
+        return m;
     }
 
     /** 教练榜:评分+带课场次(核销单数) */

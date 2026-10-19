@@ -25,7 +25,7 @@ public class SaTokenConfig implements WebMvcConfigurer {
     private static final List<String> PUBLIC_PATHS = List.of(
             "/auth/login", "/auth/register",
             "/resources", "/resources/**",
-            "/uploads/**", "/pay/notify",
+            "/stats/landing", "/uploads/**", "/pay/notify",
             "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
             "/webjars/**", "/favicon.ico", "/error"
     );

@@ -62,6 +62,12 @@ public class StatsController {
         return Result.ok(statsService.todaySessions(limit));
     }
 
+    /** 落地页真实数据(免登录,公开) */
+    @GetMapping("/landing")
+    public Result<?> landing() {
+        return Result.ok(statsService.landingData());
+    }
+
     /** 导出预约流水Excel(管理员) */
     @SaCheckRole("admin")
     @com.smartfit.common.log.Log(module = "运营统计", action = "导出预约流水")
