@@ -243,7 +243,9 @@ public class SmartScheduleService {
 
     /* ==================== 超时顺延(定时任务) ==================== */
 
-    /** 到期未响应的邀请视为拒绝,自动顺延;返回处理条数 */
+    /** 到期未响应的邀请视为拒绝,自动顺延;返回处理条数
+     * 开课保护期检查统一收口在forward():过期的已开课草案不再派下一手,
+     * 否则新邀请expire_at仍在过去,定时任务每5分钟再顺延,形成"僵尸邀请永动机" */
     @Transactional
     public int expirePending() {
         List<SlotInvite> expired = slotInviteMapper.selectList(new LambdaQueryWrapper<SlotInvite>()
@@ -365,6 +367,10 @@ public class SmartScheduleService {
 
     /** 顺延:推荐下一位教练继续邀请;无人可派→通知管理员人工安排 */
     private void forward(SlotInvite invite) {
+        // 开课保护期已过不再派单(拒绝/超时统一收口):临近开课无人接,场次留给管理员人工处理
+        if (!invite.getStartTime().isAfter(LocalDateTime.now().plusHours(BEFORE_START_PROTECT_HOURS))) {
+            return;
+        }
         Resource resource = resourceMapper.selectById(invite.getResourceId());
         String courseName = resource != null ? resource.getName() : "课程";
         Set<Long> excluded = draftExcluded(invite.getResourceId(), invite.getStartTime());

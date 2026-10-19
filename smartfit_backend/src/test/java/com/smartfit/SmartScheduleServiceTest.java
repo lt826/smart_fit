@@ -201,6 +201,25 @@ class SmartScheduleServiceTest {
         assertThrows(BusinessException.class, () -> smartScheduleService.accept(c1, inv.getId()));
     }
 
+    @Test
+    @Transactional
+    void startedSlotDoesNotForwardAnymore() {
+        // 已过开课保护期(临近开课)的过期邀请:标记EXPIRED后不得再派下一手(僵尸邀请永动机回归)
+        Long c1 = newCoach("量子塑形/测试专属");
+        Long c2 = newCoach("量子塑形/测试专属");
+        Resource r = newGroupResource("测试专属精品课", "含测试专属关键词的团课");
+        // 开课前1小时(保护期2小时已过,但尚未开课)
+        LocalDateTime start = LocalDateTime.now().plusHours(1).withNano(0);
+        SlotInvite inv = insertInvite(r, c1, start);
+        slotInviteMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<SlotInvite>()
+                .set(SlotInvite::getExpireAt, LocalDateTime.now().minusMinutes(1))
+                .eq(SlotInvite::getId, inv.getId()));
+
+        smartScheduleService.expirePending();
+        assertEquals("EXPIRED", slotInviteMapper.selectById(inv.getId()).getStatus());
+        assertNull(latestDraftInvite(r.getId(), start), "保护期已过的草案不应再产生新邀请");
+    }
+
     /* ===== 夹具 ===== */
 
     private SlotInvite insertInvite(Resource r, Long coachId, LocalDateTime start) {
