@@ -1,0 +1,16 @@
+UPDATE time_slot SET capacity=4 WHERE id=2253;;
+UPDATE time_slot SET capacity=3 WHERE id=2436;;
+UPDATE time_slot SET capacity=6 WHERE id=2450;;
+UPDATE time_slot SET capacity=5 WHERE id=2433;;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (77, 2253, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (46, 2253, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (30, 2253, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (73, 2436, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (48, 2436, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (41, 2436, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (53, 2450, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (32, 2450, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (62, 2450, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (74, 2433, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (37, 2433, 'WAITING', NOW());;
+INSERT INTO waitlist(member_id, slot_id, status, created_at) VALUES (60, 2433, 'WAITING', NOW());;

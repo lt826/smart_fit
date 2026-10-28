@@ -34,7 +34,7 @@ alipay:
   notify-url: ""   # 无公网暂不配置;前端轮询查单兜底,部署后可启用双保险
 
 zhipu:
-  api-key: "${OPENAI_API_KEY:}"
+  api-key: "${OPENAI_API_KEY:}"   # 从环境变量读取,勿写入代码仓库;缺失时RAG功能不可用(其余功能正常)
   base-url: "https://open.bigmodel.cn/api/paas/v4"
   chat-model: "glm-4-flash"
   embedding-model: "embedding-3"

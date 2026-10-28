@@ -16,7 +16,7 @@
 - JDK 17+
 - MySQL 8.0（账号 root / 123456，可改 `smartfit_backend/src/main/resources/application.yml`）
 - Node.js 18+
-- （可选）智谱 API Key——RAG 问答需要，已内置于配置
+- **环境变量 `OPENAI_API_KEY`**：智谱开放平台 API Key（RAG 智能问答需要）。设置方式：Windows"系统属性→环境变量"新增用户变量后**重新打开终端**再启动；缺失时系统其余功能正常，仅智能问答不可用
 
 ## 快速启动
 
